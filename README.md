@@ -33,6 +33,8 @@ Edit the root `.env` with your own settings. At a minimum, set a private `JWT_SE
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Use Test Mode keys for development. The webhook secret is needed only when configuring webhook delivery. |
 | Seed admin | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Creates the local admin record used by Manage events. |
 
+For an assessment walkthrough without Clerk or Razorpay credentials, leave the Clerk keys empty and set `VITE_BOOKING_MODE=direct` in the root `.env`. In this local mode, choose a quantity, review the reservation, and select **Confirm booking**. The API declines direct bookings when running in production. Razorpay is the default.
+
 Then initialize the database and start both apps:
 
 ```powershell
@@ -59,6 +61,34 @@ Spotlight uses an npm workspace with **React, TypeScript, Vite, and Tailwind CSS
 | [apps/api/prisma](apps/api/prisma) | Database schema, migrations, and seed entry point |
 
 See the [architecture guide](docs/ARCHITECTURE.md) for the system diagram, booking sequence, data model, and API boundaries.
+
+## Assessment evidence
+
+- [Requirements and API contract checklist](docs/ASSESSMENT.md)
+- [Test execution report](TEST-REPORT.md) · 58 tests passed across the API and web workspaces.
+- [Codex conversation history](prompts/README.md)
+
+## Screenshots
+
+Captured from the running app with an isolated sample database.
+
+**Explore**
+
+![Spotlight Explore with the featured carousel, search filters, and event cards](docs/screenshots/explore.png)
+
+**Event details**
+
+![Event details with the concert photo, schedule, and ticket selection](docs/screenshots/event-details.png)
+
+[Sign-in page](docs/screenshots/sign-in.png) · [Manage events](docs/screenshots/manage-events.png)
+
+## My AI Usage
+
+I used OpenAI Codex in the Codex desktop app to collaborate on Spotlight. I described the booking rules and showed the interface changes I wanted. Codex helped implement the React and Express workspaces, troubleshoot local configuration, and write and update tests and documentation.
+
+I used AI to iterate on event discovery, photo selection, navigation, Clerk sign-in, Razorpay checkout, and different ticket selection flows. The conversation records the decisions I requested, including the ticket prices and seating layouts, and the revisions I asked for when a change did not match the intended design.
+
+The assessment review showed where AI-assisted iterations had moved the product away from the original API contract. Running both test suites exposed stale assumptions about direct booking, cancellations, and the UI. I used that feedback to add an explicit local assessment flow and keep payment as the default. The most useful part of this workflow was turning requirements into checks that could catch those differences.
 
 ## Development commands
 

@@ -1,0 +1,29 @@
+# Test execution report
+
+Run locally on **12 December 2026** with Node.js 26.13.1 and npm 11.20.0.
+
+| Command | Result |
+| --- | --- |
+| `npm test` | **Passed.** API: 7 files, 46 tests. Web: 2 files, 12 tests. Total: **58 passed**. |
+| `npm run build` | **Passed.** Both TypeScript workspaces compiled and Vite built the web app. |
+
+The API suite uses a separate SQLite database and applies the versioned migrations before running. The web suite uses React Testing Library and mocked HTTP responses.
+
+## What was verified
+
+- Authentication, user roles, protected routes, and the local JWT flow.
+- Event listing, search, admin actions, unique codes, and inventory updates.
+- Direct local booking with whole-number quantities, unchanged inventory on rejection, a saved purchase total, and one successful reservation when requests compete for the last seat.
+- Owner-only cancellation, rejection after the event starts, and protection against restoring seats twice.
+- Browser-facing flows for sign-in, registration, event search, quantity booking, My tickets, wishlist, and admin publishing and inventory changes.
+- The default web checkout still presents Razorpay. Live Clerk identity and Razorpay transactions were outside this automated run.
+
+## Red, green, refactor evidence
+
+| Stage | Evidence |
+| --- | --- |
+| Red | `cfae96f` added the assessment mode expectation, including cancellation inside the final 24 hours before a future event. The focused booking suite ran before the implementation and reported 13 failures, 3 passes. |
+| Green | `116548a` implemented the local booking and cancellation path. The focused booking suite reported 16 passes. |
+| Refactor and submission | Booking policy was moved out of the routes, and the web tests were updated to exercise the current screens. The full suite and both builds passed after these changes. |
+
+The first published commit is a snapshot of the app. This evidence documents the follow-up booking work, with the original development discussion in [prompts](prompts/README.md).

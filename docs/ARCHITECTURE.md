@@ -48,7 +48,7 @@ sequenceDiagram
 
 A signed `payment.captured` webhook can also trigger confirmation. The payment order identifies the booking so a repeat confirmation can return the existing booking. Inventory changes and booking creation occur in the same transaction. If a captured payment cannot be converted into a booking because the event has begun or the selection is unavailable, the API attempts to refund it.
 
-Prices are stored in minor currency units. Theatre and cinema events can use numbered seats, and cricket events can use different prices and inventory for each stand. The app limits an account to three tickets per event. A customer can cancel eligible tickets more than 24 hours before the event, including selecting the seats or stand tickets to cancel where applicable. Refunds are requested through Razorpay to the original payment method.
+Prices are stored in minor currency units. Theatre and cinema events can use numbered seats, and cricket events can use different prices and inventory for each stand. In Razorpay mode, an account can book up to three tickets per event. A customer can cancel eligible paid tickets more than 24 hours before the event, including selecting the seats or stand tickets to cancel where applicable. Refunds are requested through Razorpay to the original payment method.
 
 ## Data model
 
@@ -72,6 +72,8 @@ Prices are stored in minor currency units. Theatre and cinema events can use num
 | Signed-in owner | Wishlist reads and writes, `GET /api/bookings/me`, and `POST /api/bookings/:id/cancel`. |
 | Payments | `POST /api/payments/orders` and `POST /api/payments/verify` are authenticated. `POST /api/payments/webhook` verifies the Razorpay webhook signature. |
 | Admin | `GET /api/events/manage` and event creation, editing, end time changes, seat additions, and deletion. |
+
+Local assessment mode (`VITE_BOOKING_MODE=direct`) enables the quantity-based `POST /api/events/:id/book` contract without a payment provider. It uses the stored ticket price, checks available inventory and the start time, and reserves tickets in a transaction. Owners can cancel local bookings before the start without a payment refund. Paid bookings retain the 24-hour cancellation cutoff, Razorpay verification, and the three-ticket account limit.
 
 ## Deployment
 
