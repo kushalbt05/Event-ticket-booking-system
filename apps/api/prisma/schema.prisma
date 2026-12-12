@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id                   String                @id @default(cuid())
+  clerkUserId          String?               @unique
+  name                 String
+  email                String                @unique
+  phoneNumber          String?               @unique
+  passwordHash         String?
+  role                 String                @default("USER")
+  createdAt            DateTime              @default(now())
+  bookings             Booking[]
+  paymentOrders        PaymentOrder[]
+  passwordResetCodes   PasswordResetCode[]
+  savedEvents          SavedEvent[]
+}
+
+model PasswordResetCode {
+  id         String    @id @default(cuid())
+  userId     String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt, consumedAt])
+}
+
+model Event {
+  id                  String    @id @default(cuid())
+  eventCode           String    @unique
+  name                String
+  venue               String
+  category            String
+  startsAt            DateTime
+  endsAt              DateTime?
+  priceInMinorUnits   Int
+  currency            String    @default("INR")
+  totalSeats          Int
+  availableSeats      Int
+  isDemo              Boolean   @default(false)
+  isArchived          Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  bookings            Booking[]
+  paymentOrders       PaymentOrder[]
+  savedBy             SavedEvent[]
+
+  @@index([startsAt, isArchived])
+  @@index([category, startsAt])
+  @@index([priceInMinorUnits, startsAt])
+}
+
+model SavedEvent {
+  userId  String
+  eventId String
+  savedAt DateTime @default(now())
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([userId, eventId])
+  @@index([eventId])
+}
+
+model Booking {
+  id                    String   @id @default(cuid())
+  userId                String
+  eventId               String
+  tickets               Int
+  totalPriceInMinorUnits Int
+  currency              String
+  status                String   @default("CONFIRMED")
+  bookedAt              DateTime @default(now())
+  paymentOrderId        String?  @unique
+  seatIds               String?  
+  standId               String?
+  standIds              String?
+  standSeatIds          String?
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event                 Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  paymentOrder          PaymentOrder? @relation(fields: [paymentOrderId], references: [id], onDelete: Restrict)
+
+  @@index([userId, bookedAt])
+  @@index([eventId, status])
+}
+
+model PaymentOrder {
+  id                     String   @id @default(cuid())
+  userId                 String
+  eventId                String
+  tickets                Int
+  seatIds                String?
+  standId                String?
+  standIds               String?
+  standSeatIds           String?
+  amountInMinorUnits     Int
+  currency               String
+  status                 String   @default("CREATING")
+  razorpayOrderId        String?  @unique
+  paymentId              String?  @unique
+  refundId               String?  @unique
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  user                   User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event                  Event    @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  booking                Booking?
+
+  @@index([userId, eventId, status])
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@event-ticket-booking/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "cross-env DATABASE_URL=file:./test.db RUST_LOG=info prisma migrate deploy && cross-env DATABASE_URL=file:./test.db JWT_SECRET=local-test-secret-vitest-only-32-characters vitest run",
+    "db:migrate": "cross-env RUST_LOG=info prisma migrate dev",
+    "db:seed": "cross-env RUST_LOG=info prisma db seed"
+  },
+  "dependencies": {
+    "@clerk/express": "^2.1.107",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^17.2.3",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.10.1",
+    "@types/supertest": "^6.0.3",
+    "better-sqlite3": "^12.4.1",
+    "cross-env": "^10.1.0",
+    "prisma": "^7.10.1",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
