@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parse } from "dotenv";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app.js";
@@ -13,6 +15,33 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/events/:id/book", () => {
+  const exampleMode = parse(readFileSync(new URL("../../../../../.env.example", import.meta.url))).VITE_BOOKING_MODE;
+
+  it("accepts a quantity booking with the documented example configuration", async () => {
+    vi.stubEnv("VITE_BOOKING_MODE", exampleMode);
+    const { token } = await createTestUser();
+    const event = await createTestEvent({ totalSeats: 4, availableSeats: 4 });
+    const response = await request(app).post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${token}`).send({ tickets: 2 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.booking).toMatchObject({ tickets: 2, status: "CONFIRMED" });
+    expect(response.body.booking.event.availableSeats).toBe(2);
+  });
+
+  it("requires payment in production even if the local assessment mode is configured", async () => {
+    vi.stubEnv("VITE_BOOKING_MODE", "direct");
+    vi.stubEnv("NODE_ENV", "production");
+    const { token } = await createTestUser();
+    const event = await createTestEvent();
+    const response = await request(app).post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${token}`).send({ tickets: 1 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/payment/i);
+    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
+  });
+
   it("requires online payment unless direct booking mode is enabled", async () => {
     vi.stubEnv("VITE_BOOKING_MODE", "");
     const { token } = await createTestUser();
