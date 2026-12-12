@@ -1,16 +1,28 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { app } from "../../app.js";
 import { prisma } from "../../lib/prisma.js";
 import { createTestEvent, createTestUser } from "../../test/factories.js";
 
 beforeEach(async () => {
+  vi.stubEnv("VITE_BOOKING_MODE", "direct");
   await prisma.booking.deleteMany();
   await prisma.event.deleteMany();
   await prisma.user.deleteMany();
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/events/:id/book", () => {
+  it("requires online payment unless direct booking mode is enabled", async () => {
+    vi.stubEnv("VITE_BOOKING_MODE", "");
+    const { token } = await createTestUser();
+    const event = await createTestEvent();
+    const response = await request(app).post(`/api/events/${event.id}/book`)
+      .set("Authorization", `Bearer ${token}`).send({ tickets: 1 });
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/payment/i);
+    expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
+  });
   it("books whole tickets, stores the price at booking time, and decrements available seats", async () => {
     const { user, token } = await createTestUser();
     const event = await createTestEvent({ totalSeats: 10, availableSeats: 10, priceInMinorUnits: 240000 });
@@ -136,6 +148,7 @@ describe("POST /api/bookings/:id/cancel", () => {
 
   it("lets the owner cancel before the event and restores the booked seats", async () => {
     const { owner, event, booking } = await prepareBooking();
+    await prisma.event.update({ where: { id: event.id }, data: { startsAt: new Date(Date.now() + 60 * 60 * 1000) } });
 
     const response = await request(app)
       .post(`/api/bookings/${booking.id}/cancel`)
