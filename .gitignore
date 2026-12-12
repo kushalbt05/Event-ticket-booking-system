@@ -12,4 +12,5 @@ apps/api/generated/
 apps/web/.vite/
 .impeccable/
 .spotlight-release/
-/prompts/
+/prompts/*
+!/prompts/selected-exchanges.md
