@@ -14,6 +14,13 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
+function requestBooking(eventId: string, token: string, tickets: number) {
+  return request(app)
+    .post(`/api/events/${eventId}/book`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ tickets });
+}
+
 describe("POST /api/events/:id/book", () => {
   const exampleMode = parse(readFileSync(new URL("../../../../../.env.example", import.meta.url))).VITE_BOOKING_MODE;
 
@@ -21,8 +28,7 @@ describe("POST /api/events/:id/book", () => {
     vi.stubEnv("VITE_BOOKING_MODE", exampleMode);
     const { token } = await createTestUser();
     const event = await createTestEvent({ totalSeats: 4, availableSeats: 4 });
-    const response = await request(app).post(`/api/events/${event.id}/book`)
-      .set("Authorization", `Bearer ${token}`).send({ tickets: 2 });
+    const response = await requestBooking(event.id, token, 2);
 
     expect(response.status).toBe(201);
     expect(response.body.booking).toMatchObject({ tickets: 2, status: "CONFIRMED" });
@@ -34,8 +40,7 @@ describe("POST /api/events/:id/book", () => {
     vi.stubEnv("NODE_ENV", "production");
     const { token } = await createTestUser();
     const event = await createTestEvent();
-    const response = await request(app).post(`/api/events/${event.id}/book`)
-      .set("Authorization", `Bearer ${token}`).send({ tickets: 1 });
+    const response = await requestBooking(event.id, token, 1);
 
     expect(response.status).toBe(409);
     expect(response.body.error).toMatch(/payment/i);
@@ -46,8 +51,7 @@ describe("POST /api/events/:id/book", () => {
     vi.stubEnv("VITE_BOOKING_MODE", "");
     const { token } = await createTestUser();
     const event = await createTestEvent();
-    const response = await request(app).post(`/api/events/${event.id}/book`)
-      .set("Authorization", `Bearer ${token}`).send({ tickets: 1 });
+    const response = await requestBooking(event.id, token, 1);
     expect(response.status).toBe(409);
     expect(response.body.error).toMatch(/payment/i);
     expect(await prisma.booking.count({ where: { eventId: event.id } })).toBe(0);
