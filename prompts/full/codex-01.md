@@ -1,4 +1,4 @@
-# Codex conversation, part 1 of 7
+# Codex conversation, part 1 of 5
 
 ## Turn 1
 
