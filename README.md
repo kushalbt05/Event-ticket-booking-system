@@ -1,5 +1,7 @@
 # Spotlight
 
+[![Verify Spotlight](https://github.com/kushalbt05/Event-ticket-booking-system/actions/workflows/verify.yml/badge.svg)](https://github.com/kushalbt05/Event-ticket-booking-system/actions/workflows/verify.yml)
+
 **Be where it happens.** Spotlight is a full-stack ticket booking app for concerts, cricket, cinema, theatre, comedy, and conferences.
 
 ## What you can do
@@ -13,6 +15,8 @@
 The **Event status** tab shows events that have started. Ticket sales close at the start time. A saved end time distinguishes an event that is running from one that has ended.
 
 ## Run locally
+
+**For assessment reviewers:** Copying `.env.example` enables direct booking in local development. You can run the required booking and cancellation flow without Clerk or Razorpay credentials.
 
 **Requirements:** Node.js 22.12+ on the 22.x line, or Node.js 24 LTS, and npm.
 
@@ -33,7 +37,12 @@ Edit the root `.env` with your own settings. At a minimum, set a private `JWT_SE
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Use Test Mode keys for development. The webhook secret is needed only when configuring webhook delivery. |
 | Seed admin | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Creates the local admin record used by Manage events. |
 
-For an assessment walkthrough without Clerk or Razorpay credentials, leave the Clerk keys empty and set `VITE_BOOKING_MODE=direct` in the root `.env`. In this local mode, choose a quantity, review the reservation, and select **Confirm booking**. The API declines direct bookings when running in production. Razorpay is the default.
+| Booking mode | When to use it |
+| --- | --- |
+| `VITE_BOOKING_MODE=direct` | Default in the example file. Use it to review the assessment contract locally. Choose a quantity, review the reservation, and select **Confirm booking**. |
+| `VITE_BOOKING_MODE=razorpay` | Use it to exercise paid checkout with Razorpay Test Mode credentials. Booking is confirmed after payment verification. |
+
+The API requires payment in production, even when the local direct setting is present. For local sign-in, leave both Clerk keys empty.
 
 Then initialize the database and start both apps:
 
@@ -65,7 +74,7 @@ See the [architecture guide](docs/ARCHITECTURE.md) for the system diagram, booki
 ## Assessment evidence
 
 - [Requirements and API contract checklist](docs/ASSESSMENT.md)
-- [Test execution report](TEST-REPORT.md) · 58 tests passed across the API and web workspaces.
+- [Test execution report](TEST-REPORT.md) and [GitHub Actions verification](https://github.com/kushalbt05/Event-ticket-booking-system/actions/workflows/verify.yml)
 
 ## Screenshots
 

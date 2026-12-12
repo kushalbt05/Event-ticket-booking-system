@@ -14,3 +14,7 @@ apps/web/.vite/
 .spotlight-release/
 /prompts/*
 !/prompts/selected-exchanges.md
+!/prompts/README.md
+!/prompts/full/
+/prompts/full/*
+!/prompts/full/codex-*.md
