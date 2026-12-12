@@ -29,8 +29,44 @@ async function issueRazorpayRefund(paymentId: string, amount: number, receipt: s
   return { id: result.id, status: result.status ?? "pending" };
 }
 
-bookingRouter.post("/events/:id/book", (_request, _response) => {
-  throw new HttpError(409, "Online payment is required before tickets can be booked. Start checkout to create a Razorpay order.");
+function directBookingEnabled() {
+  return process.env.NODE_ENV !== "production" && process.env.VITE_BOOKING_MODE === "direct";
+}
+
+bookingRouter.post("/events/:id/book", async (request, response) => {
+  if (!directBookingEnabled()) {
+    throw new HttpError(409, "Online payment is required before tickets can be booked. Start checkout to create a Razorpay order.");
+  }
+  const tickets: unknown = request.body?.tickets;
+  if (typeof tickets !== "number" || !Number.isSafeInteger(tickets) || tickets < 1) {
+    throw new HttpError(400, "tickets must be a whole number of at least one.");
+  }
+  const userId = request.authContext!.id;
+  const eventId = request.params.id;
+  const booking = await prisma.$transaction(async (transaction) => {
+    const event = await transaction.event.findUnique({ where: { id: eventId } });
+    if (!event || event.isArchived) throw new HttpError(404, "Event not found.");
+    if (event.startsAt <= new Date()) throw new HttpError(409, "This event has already started.");
+    if (tickets > event.availableSeats) throw new HttpError(409, "There are not enough available seats.");
+    const existing = await transaction.booking.aggregate({
+      where: { userId, eventId, status: "CONFIRMED" },
+      _sum: { tickets: true },
+    });
+    if ((existing._sum.tickets ?? 0) + tickets > 3) {
+      throw new HttpError(409, "Your booking account is limited to 3 tickets for this event.");
+    }
+    const bookedAt = new Date();
+    const inventory = await transaction.event.updateMany({
+      where: { id: eventId, availableSeats: { gte: tickets }, startsAt: { gt: bookedAt }, isArchived: false },
+      data: { availableSeats: { decrement: tickets } },
+    });
+    if (inventory.count !== 1) throw new HttpError(409, "This event is no longer available for booking.");
+    return transaction.booking.create({
+      data: { userId, eventId, tickets, totalPriceInMinorUnits: tickets * event.priceInMinorUnits, currency: event.currency, bookedAt },
+      include: { event: true },
+    });
+  });
+  response.status(201).json({ booking });
 });
 
 bookingRouter.get("/bookings/me", async (request, response) => {
@@ -71,13 +107,16 @@ bookingRouter.post("/bookings/:id/cancel", async (request, response) => {
     if (existing.userId !== userId) throw new HttpError(403, "Only the booking owner can cancel this booking.");
     if (existing.status !== "CONFIRMED") throw new HttpError(409, "This booking has already been cancelled.");
 
-    const cricket = isCricketEvent(existing.event);
-    const theatre = isTheatre(existing.event.category);
+    const direct = !existing.paymentOrderId && directBookingEnabled();
+    const cricket = !direct && isCricketEvent(existing.event);
+    const theatre = !direct && isTheatre(existing.event.category);
     const ticketsToCancel = requestedTickets === undefined ? existing.tickets : requestedTickets as number;
     if (ticketsToCancel > existing.tickets) {
       throw new HttpError(409, "You cannot cancel more tickets than this booking contains.");
     }
-    if (existing.event.startsAt.getTime() - now.getTime() <= CANCELLATION_CUTOFF_MS) {
+    const timeUntilEvent = existing.event.startsAt.getTime() - now.getTime();
+    if (timeUntilEvent <= 0) throw new HttpError(409, "This event has already started.");
+    if (!direct && timeUntilEvent <= CANCELLATION_CUTOFF_MS) {
       throw new HttpError(409, "Tickets can only be cancelled more than 24 hours before the event starts.");
     }
 
@@ -95,7 +134,7 @@ bookingRouter.post("/bookings/:id/cancel", async (request, response) => {
     const existingStandIds = parseStandIds(existing.standIds);
     if (cricket && existingStandIds.length === 0 && existing.standId) existingStandIds.push(...Array(existing.tickets).fill(existing.standId));
     let selectedStandIndexes: number[] = [];
-    if (refundMethod !== "original_payment_method") throw new HttpError(400, "Choose the original payment method for the Razorpay refund.");
+    if (!direct && refundMethod !== "original_payment_method") throw new HttpError(400, "Choose the original payment method for the Razorpay refund.");
     if (cricket) {
       if (!Array.isArray(requestedStandTicketIndexes) || requestedStandTicketIndexes.length !== ticketsToCancel || requestedStandTicketIndexes.some((index) => !Number.isSafeInteger(index) || (index as number) < 0 || (index as number) >= existing.tickets) || new Set(requestedStandTicketIndexes).size !== ticketsToCancel || existingStandIds.length !== existing.tickets) {
         throw new HttpError(400, "Select the cricket stand ticket(s) you want to cancel.");
@@ -115,14 +154,19 @@ bookingRouter.post("/bookings/:id/cancel", async (request, response) => {
       : existingSeats.length === existing.tickets && pricedSeatTotal === existing.totalPriceInMinorUnits
       ? seatsToCancel.reduce((sum, seat) => sum + seatPriceInMinorUnits(seat, existing.event.priceInMinorUnits, isTheatre(existing.event.category)), 0)
       : existing.totalPriceInMinorUnits / existing.tickets * ticketsToCancel;
-    if (!Number.isSafeInteger(cancelledAmount) || cancelledAmount < 1) throw new HttpError(409, "The refund amount could not be calculated for this booking.");
-    if (!existing.paymentOrderId) throw new HttpError(409, "No Razorpay payment is linked to this booking. Contact the event administrator for a refund.");
-    const order = await transaction.paymentOrder.findUnique({ where: { id: existing.paymentOrderId } });
-    if (!order?.paymentId) throw new HttpError(409, "The original Razorpay payment could not be found. The booking was not cancelled.");
-    const receiptHash = createHash("sha256").update(`${existing.id}:${existing.tickets}:${ticketsToCancel}:${selectedStandIndexes.slice().sort((a, b) => a - b).join(",")}:${seatsToCancel.slice().sort().join(",")}:${cancelledAmount}`).digest("hex").slice(0, 24);
-    const razorpayRefund = await issueRazorpayRefund(order.paymentId, cancelledAmount, `cancel-${receiptHash}`, existing.id);
-    await transaction.paymentOrder.update({ where: { id: order.id }, data: { refundId: razorpayRefund.id } });
-    const refund = { status: razorpayRefund.status, amount: cancelledAmount };
+    if (!Number.isSafeInteger(cancelledAmount) || cancelledAmount < (direct ? 0 : 1)) {
+      throw new HttpError(409, "The cancellation amount could not be calculated for this booking.");
+    }
+    let refund: { status: string; amount: number } | null = null;
+    if (!direct) {
+      if (!existing.paymentOrderId) throw new HttpError(409, "No Razorpay payment is linked to this booking. Contact the event administrator for a refund.");
+      const order = await transaction.paymentOrder.findUnique({ where: { id: existing.paymentOrderId } });
+      if (!order?.paymentId) throw new HttpError(409, "The original Razorpay payment could not be found. The booking was not cancelled.");
+      const receiptHash = createHash("sha256").update(`${existing.id}:${existing.tickets}:${ticketsToCancel}:${selectedStandIndexes.slice().sort((a, b) => a - b).join(",")}:${seatsToCancel.slice().sort().join(",")}:${cancelledAmount}`).digest("hex").slice(0, 24);
+      const razorpayRefund = await issueRazorpayRefund(order.paymentId, cancelledAmount, `cancel-${receiptHash}`, existing.id);
+      await transaction.paymentOrder.update({ where: { id: order.id }, data: { refundId: razorpayRefund.id } });
+      refund = { status: razorpayRefund.status, amount: cancelledAmount };
+    }
     const transition = await transaction.booking.updateMany({
       where: {
         id: existing.id,
