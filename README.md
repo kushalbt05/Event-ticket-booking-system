@@ -70,17 +70,41 @@ See the [architecture guide](docs/ARCHITECTURE.md) for the system diagram, booki
 
 ## Screenshots
 
-Captured from the running app with an isolated sample database.
+See [sign-in](docs/screenshots/sign-in.png) for the local login screen.
 
-**Explore**
+### Explore
 
-![Spotlight Explore with the featured carousel, search filters, and event cards](docs/screenshots/explore.png)
+![Spotlight Explore with the Ramayana carousel, search filters, and event cards](docs/screenshots/explore-ramayana.png)
 
-**Event details**
+### Cricket stand selection
 
-![Event details with the concert photo, schedule, and ticket selection](docs/screenshots/event-details.png)
+![Cricket Match details with prices and availability for four stands](docs/screenshots/cricket-stand-selection.png)
 
-[Sign-in page](docs/screenshots/sign-in.png) · [Manage events](docs/screenshots/manage-events.png)
+### Stand-up comedy booking
+
+![Stand Up Comedy details with the schedule, ticket quantity, and booking total](docs/screenshots/stand-up-comedy-booking.png)
+
+### My account
+
+![My account with profile shortcuts, saved events, and booking help](docs/screenshots/my-account.png)
+
+### My tickets
+
+![My tickets showing booking history and cancellation controls](docs/screenshots/my-tickets.png)
+
+### Event status
+
+![Event status showing completed events and their end times](docs/screenshots/event-status.png)
+
+### Wishlist
+
+![Wishlist showing a saved Stand Up Comedy event](docs/screenshots/wishlist.png)
+
+### Admin access only · Manage events
+
+The **Manage events** screen requires an admin account to publish or edit listings and manage availability.
+
+![Admin-only Manage events screen with the new event listing form](docs/screenshots/admin-manage-events.png)
 
 ## My AI Usage
 
