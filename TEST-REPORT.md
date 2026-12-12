@@ -26,4 +26,4 @@ The API suite uses a separate SQLite database and applies the versioned migratio
 | Green | `116548a` implemented the local booking and cancellation path. The focused booking suite reported 16 passes. |
 | Refactor and submission | Booking policy was moved out of the routes, and the web tests were updated to exercise the current screens. The full suite and both builds passed after these changes. |
 
-The first published commit is a snapshot of the app. This evidence documents the follow-up booking work, with the original development discussion in [prompts](prompts/README.md).
+The first published commit is a snapshot of the app. The red, green, and refactor evidence covers the follow-up booking work.

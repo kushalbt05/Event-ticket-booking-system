@@ -66,7 +66,6 @@ See the [architecture guide](docs/ARCHITECTURE.md) for the system diagram, booki
 
 - [Requirements and API contract checklist](docs/ASSESSMENT.md)
 - [Test execution report](TEST-REPORT.md) · 58 tests passed across the API and web workspaces.
-- [Codex conversation history](prompts/README.md)
 
 ## Screenshots
 

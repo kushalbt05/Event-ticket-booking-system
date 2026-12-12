@@ -14,5 +14,5 @@ The checklist below maps the original Event Ticket Booking System brief to the i
 | Frontend workflow | Explore, protected search, quantity selection, booking review, My tickets, and Manage events are exercised by the web suite. In direct mode the Book tickets button is disabled when booking is closed. |
 | Test report | See [the recorded test run](../TEST-REPORT.md). Payment-provider calls require a separate Razorpay Test Mode walkthrough. |
 | Red, green, refactor | The release history records a test-first follow-up for local quantity booking, followed by the implementation and shared booking policy. The initial application was published as one snapshot, so older features have no historical red-green-refactor commits in this repository. |
-| AI disclosure and history | See [My AI Usage](../README.md#my-ai-usage) and the [Codex conversation](../prompts/README.md). The public copy retains the available visible messages with privacy redactions and lists its coverage limits. |
+| AI disclosure and history | See [My AI Usage](../README.md#my-ai-usage). The conversation files are kept locally for private review. |
 | Live deployment | Optional. The repository includes [deployment instructions](ARCHITECTURE.md#deployment). |
