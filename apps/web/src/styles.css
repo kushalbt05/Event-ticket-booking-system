@@ -397,7 +397,7 @@ a { color: inherit; text-decoration: none; }
 .detail-booking h2 small { font: 12px Arial, sans-serif; color: #77847c; }
 .detail-booking > p { color: #6d7d74; font-size: 12px; line-height: 1.5; }
 .detail-booking label { display: block; margin: 25px 0 8px; color: var(--night); font-size: 13px; font-weight: 700; }
-.detail-booking select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #cbcfc4; border-radius: 7px; color: var(--night); background: white; font-size: 14px; }
+.detail-booking :is(select, input[type="number"]) { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid #cbcfc4; border-radius: 7px; color: var(--night); background: white; font-size: 14px; }
 .detail-total { display: flex; justify-content: space-between; align-items: center; margin: 25px 0; padding-top: 20px; border-top: 1px solid #e7e6dc; color: var(--night); }
 .detail-total strong { font-size: 20px; }
 .detail-continue { width: 100%; justify-content: center; }
@@ -510,8 +510,10 @@ a { color: inherit; text-decoration: none; }
 .auth-recovery-links .text-button { font-size: 10px; }
 .reset-code-preview { margin: 0; padding: 10px; border: 1px solid #d9e2c4; border-radius: 4px; color: #506449; background: #f2f5e9; font-size: 11px; line-height: 1.5; }
 .auth-switch { margin-top: 19px; padding-top: 16px; border-top: 1px solid #ebe9e0; display: flex; align-items: center; justify-content: space-between; color: #818981; font-size: 11px; }
-.auth-panel .text-button { color: #5b4c99; }
-.auth-panel .field-label { color: var(--night); }
+.auth-panel .text-button { color: #decaff; }
+.auth-panel .field-label { color: var(--paper-bright); }
+.auth-panel .auth-switch { color: #c2cddd; }
+.auth-panel .inline-success { color: #bde49b; }
 .auth-panel .field-label input { color: var(--night); border-color: #d8d5c9; background: var(--paper-bright); }
 .auth-panel .field-label input::placeholder { color: #687371; }
 .auth-footnote { margin: 27px 0 0; color: rgb(255 253 248 / 74%); display: flex; align-items: center; gap: 6px; font-size: 9px; }

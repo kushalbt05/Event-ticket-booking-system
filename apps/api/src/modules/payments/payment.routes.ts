@@ -4,10 +4,9 @@ import { prisma } from "../../lib/prisma.js";
 import { HttpError } from "../../shared/http-error.js";
 import { isTheatre, occupiedSeats, parseSeatIds, seatLabels, seatPriceInMinorUnits } from "../events/theatre-seats.js";
 import { CRICKET_STANDS, cricketStandAvailability, isCricketEvent, parseStandIds, parseStandSeatIds, standSeatLabels } from "../events/cricket-stands.js";
+import { MAX_TICKETS_PER_USER_PER_EVENT } from "../bookings/booking-policy.js";
 
 export const paymentRouter = Router();
-
-const MAX_TICKETS_PER_USER_PER_EVENT = 3;
 
 type RazorpayOrderResponse = {
   id: string;

@@ -30,19 +30,19 @@ describe("POST /api/events/:id/book", () => {
     const response = await request(app)
       .post(`/api/events/${event.id}/book`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ tickets: 2 });
+      .send({ tickets: 4 });
 
     expect(response.status).toBe(201);
     expect(response.body.booking).toMatchObject({
       userId: user.id,
       eventId: event.id,
-      tickets: 2,
-      totalPriceInMinorUnits: 480000,
+      tickets: 4,
+      totalPriceInMinorUnits: 960000,
       currency: "INR",
       status: "CONFIRMED",
     });
     expect(response.body.booking.bookedAt).toEqual(expect.any(String));
-    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).availableSeats).toBe(8);
+    expect((await prisma.event.findUniqueOrThrow({ where: { id: event.id } })).availableSeats).toBe(6);
   });
 
   it.each([0, -1, 1.5, "2", null])("rejects invalid ticket count %s without changing inventory", async (tickets) => {

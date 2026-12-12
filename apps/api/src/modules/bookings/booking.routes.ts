@@ -4,10 +4,9 @@ import { prisma } from "../../lib/prisma.js";
 import { HttpError } from "../../shared/http-error.js";
 import { isTheatre, parseSeatIds, seatPriceInMinorUnits } from "../events/theatre-seats.js";
 import { CRICKET_STANDS, isCricketEvent, parseStandIds, parseStandSeatIds } from "../events/cricket-stands.js";
+import { CANCELLATION_CUTOFF_MS, directBookingEnabled } from "./booking-policy.js";
 
 export const bookingRouter = Router();
-
-const CANCELLATION_CUTOFF_MS = 24 * 60 * 60 * 1000;
 
 async function issueRazorpayRefund(paymentId: string, amount: number, receipt: string, bookingId: string) {
   const keyId = process.env.RAZORPAY_KEY_ID?.trim();
@@ -29,10 +28,6 @@ async function issueRazorpayRefund(paymentId: string, amount: number, receipt: s
   return { id: result.id, status: result.status ?? "pending" };
 }
 
-function directBookingEnabled() {
-  return process.env.NODE_ENV !== "production" && process.env.VITE_BOOKING_MODE === "direct";
-}
-
 bookingRouter.post("/events/:id/book", async (request, response) => {
   if (!directBookingEnabled()) {
     throw new HttpError(409, "Online payment is required before tickets can be booked. Start checkout to create a Razorpay order.");
@@ -48,13 +43,6 @@ bookingRouter.post("/events/:id/book", async (request, response) => {
     if (!event || event.isArchived) throw new HttpError(404, "Event not found.");
     if (event.startsAt <= new Date()) throw new HttpError(409, "This event has already started.");
     if (tickets > event.availableSeats) throw new HttpError(409, "There are not enough available seats.");
-    const existing = await transaction.booking.aggregate({
-      where: { userId, eventId, status: "CONFIRMED" },
-      _sum: { tickets: true },
-    });
-    if ((existing._sum.tickets ?? 0) + tickets > 3) {
-      throw new HttpError(409, "Your booking account is limited to 3 tickets for this event.");
-    }
     const bookedAt = new Date();
     const inventory = await transaction.event.updateMany({
       where: { id: eventId, availableSeats: { gte: tickets }, startsAt: { gt: bookedAt }, isArchived: false },

@@ -41,6 +41,9 @@ type ClerkAuth = {
 };
 const CURRENCY = import.meta.env.VITE_CURRENCY ?? "INR";
 const MAX_TICKETS_PER_EVENT = 3;
+function directBookingEnabled() {
+  return import.meta.env.DEV && import.meta.env.VITE_BOOKING_MODE === "direct";
+}
 const CANCELLATION_CUTOFF_MS = 24 * 60 * 60 * 1000;
 const CRICKET_STAND_PRICES: Record<string, number> = { A: 500000, B: 1000000, C: 1500000, D: 200000 };
 
@@ -369,7 +372,7 @@ function AuthScreen({ error, onSession, clerk }: { error?: string; onSession: (s
             {(mode === "register" || method === "phone") && <label className="field-label">Phone number{mode === "register" ? " (optional)" : ""}<input type="tel" required={mode !== "register"} value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="+91 9876543210" /></label>}
             {mode === "reset" && <label className="field-label">Reset code<input required inputMode="numeric" value={code} onChange={(event) => setCode(event.target.value)} /></label>}
             {mode !== "forgot" && <label className="field-label">{mode === "reset" ? "New password" : "Password"}<input type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
-            <button className="primary-button auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create my account" : mode === "forgot" ? "Get reset code" : mode === "reset" ? "Update password" : "Sign in"} <ArrowRight size={16} /></button>
+            <button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create my account" : mode === "forgot" ? "Get reset code" : mode === "reset" ? "Update password" : "Sign in"} <ArrowRight size={16} /></button>
           </form>
           <div className="auth-recovery-links">{mode === "login" && <button className="text-button" type="button" onClick={() => { setMode("forgot"); setLocalError(""); }}>Forgot password?</button>}{mode !== "login" && <button className="text-button" type="button" onClick={() => { setMode("login"); setLocalError(""); }}>Back to sign in</button>}</div>
           <div className="auth-switch"><span>{mode === "register" ? "Already have an account?" : "New around here?"}</span><button className="text-button" type="button" onClick={() => { setMode(mode === "register" ? "login" : "register"); setLocalError(""); }}>{mode === "register" ? "Sign in" : "Create an account"}</button></div>
@@ -403,6 +406,7 @@ function EventCard({
   const date = dateParts(event.startsAt);
   const category = event.category.toLowerCase().replace(/[^a-z0-9]/g, "-");
   const photo = getEventCardPhoto(event);
+  const bookingUnavailable = event.availableSeats === 0 || closedEventStatus(event) !== null;
   return (
     <article className="event-card" aria-label={event.name}>
       <div className="event-date-ticket" aria-label={date.full}>
@@ -433,7 +437,9 @@ function EventCard({
           </span>
         </div>
         <div className="event-card-actions">
-          <button className="button button-dark book-button" type="button" onClick={() => onOpen(event)}>View event <ArrowRight size={16} /></button>
+          <button className="button button-dark book-button" type="button" disabled={directBookingEnabled() && bookingUnavailable} onClick={() => onOpen(event)}>
+            {directBookingEnabled() ? (bookingUnavailable ? "Booking closed" : "Book tickets") : "View event"} <ArrowRight size={16} />
+          </button>
           <SaveEventButton event={event} wishlist={wishlist} />
         </div>
       </div>
@@ -448,9 +454,9 @@ function EventDetail({ event, token, onBack, backLabel = "All events", onBook }:
   const [seatError, setSeatError] = useState("");
   const [standMap, setStandMap] = useState<{ stands: Array<{ id: string; label: string; priceInMinorUnits: number; capacity: number; filled: number; available: number }> } | null>(null);
   const [standIds, setStandIds] = useState<string[]>([]);
-  const cricket = /cricket/i.test(event.name) && /sport|cricket/i.test(event.category);
-  const theatre = /^(theatre|theater|movie)$/i.test(event.category.trim());
-  const tieredSeats = /^(theatre|theater|movie)$/i.test(event.category.trim());
+  const cricket = !directBookingEnabled() && /cricket/i.test(event.name) && /sport|cricket/i.test(event.category);
+  const theatre = !directBookingEnabled() && /^(theatre|theater|movie)$/i.test(event.category.trim());
+  const tieredSeats = theatre;
   useEffect(() => {
     if (!theatre) return;
     let active = true;
@@ -468,7 +474,7 @@ function EventDetail({ event, token, onBack, backLabel = "All events", onBook }:
     return () => { active = false; };
   }, [event.id, token, cricket]);
   const booked = event.ticketsBookedByCurrentUser ?? 0;
-  const remaining = Math.max(0, MAX_TICKETS_PER_EVENT - booked);
+  const remaining = directBookingEnabled() ? event.availableSeats : Math.max(0, MAX_TICKETS_PER_EVENT - booked);
   const max = Math.min(event.availableSeats, remaining);
   const closed = closedEventStatus(event);
   const started = closed !== null;
@@ -490,8 +496,8 @@ function EventDetail({ event, token, onBack, backLabel = "All events", onBook }:
         <p><MapPin size={18} aria-hidden="true" /> {event.venue}</p>
       </div>
     </div>
-    <div className="detail-content"><div className="detail-about">{cricket ? <><span className="eyebrow">PICK YOUR STAND</span><h2>Find your view.</h2><p>Each stand has its own ticket price. Choose one stand for each ticket, up to three in total.</p>{seatError && <p className="ticket-limit-note" role="alert">{seatError}</p>}<div className="cricket-stand-grid">{standMap?.stands.map((stand) => <div key={stand.id} className={`cricket-stand ${chosenStands.includes(stand.id) ? "cricket-stand-selected" : ""}`}><span>STAND {stand.id}</span><strong>{money(stand.priceInMinorUnits, event.currency)}</strong><small>{stand.available.toLocaleString()} of {stand.capacity.toLocaleString()} available</small></div>)}</div></> : theatre ? <><span className="eyebrow">PICK YOUR PLACE</span><h2>Choose your seats.</h2><p>{seatMap ? `${seatMap.occupied.length} filled · ${seatMap.seats.length - seatMap.occupied.length} open` : "Loading the seating plan…"}</p>{tieredSeats && <div className="seat-price-guide"><span>Rows I–L <strong>₹199</strong></span><span>Rows E–H <strong>₹299</strong></span><span>Rows A–D <strong>₹399</strong></span></div>}<div className="seat-legend"><span><i className="seat-swatch seat-open" /> Available</span><span><i className="seat-swatch seat-chosen" /> Selected</span><span><i className="seat-swatch seat-taken" /> Filled</span></div><div className="theatre-screen">{/^movie$/i.test(event.category) ? "SCREEN" : "STAGE"}</div>{seatError && <p className="ticket-limit-note" role="alert">{seatError}</p>}{seatMap && <div className="theatre-seat-rows">{Array.from({ length: Math.ceil(seatMap.seats.length / 10) }, (_, index) => { const row = Math.ceil(seatMap.seats.length / 10) - 1 - index; return <div className="theatre-seat-row" key={row}><span className="seat-row-label">{seatMap.seats[row * 10]?.replace(/\d+$/, "")}</span>{seatMap.seats.slice(row * 10, row * 10 + 10).map((seat) => { const occupied = seatMap.occupied.includes(seat); const selected = selectedSeats.includes(seat); return <button key={seat} type="button" className={`theatre-seat ${occupied ? "seat-occupied" : selected ? "seat-selected" : ""}`} disabled={occupied || started || max === 0} aria-label={`Seat ${seat}${occupied ? ", filled" : selected ? ", selected" : ", available"}`} aria-pressed={selected} onClick={() => setSelectedSeats((current) => selected ? current.filter((item) => item !== seat) : current.length < max ? [...current, seat] : current)}>{seat.replace(/^[A-Z]+/, "")}</button>; })}<small className="seat-row-price">{money(seatPrice(seatMap.seats[row * 10] ?? "", event.priceInMinorUnits, tieredSeats), event.currency)}</small></div>; })}</div>}</> : <><span className="eyebrow">YOUR NEXT LIVE MOMENT</span><h2>Be there when it happens.</h2><p>Make plans for {event.name}. Choose how many tickets you need, then complete secure payment to confirm your booking.</p><div className="detail-facts"><span><Ticket size={18} /> {event.availableSeats} tickets available</span><span><ShieldCheck size={18} /> Secure checkout</span></div></>}</div>
-      <aside className="detail-booking"><span className="eyebrow">BOOK YOUR PLACE</span><h2>{money(tieredSeats ? 19900 : cricket ? 200000 : event.priceInMinorUnits, event.currency)} <small>{tieredSeats || cricket ? "starting / ticket" : "/ ticket"}</small></h2><p>{booked > 0 ? `You already have ${booked} ${booked === 1 ? "ticket" : "tickets"} for this event.` : "Select your tickets below."}</p>{!theatre && <><label htmlFor="detail-ticket-count">How many tickets?</label><select id="detail-ticket-count" value={Math.min(tickets, Math.max(max, 1))} disabled={max === 0 || started} onChange={(change) => setTickets(Number(change.target.value))}>{Array.from({ length: Math.max(max, 1) }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {index === 0 ? "ticket" : "tickets"}</option>)}</select>{cricket && <div className="stand-ticket-choices">{Array.from({ length: tickets }, (_, index) => <label key={index}>Ticket {index + 1}<select aria-label={`Stand for ticket ${index + 1}`} value={standIds[index] ?? ""} onChange={(change) => setStandIds((current) => { const next = [...current]; next[index] = change.target.value; return next; })}><option value="">Choose a stand</option>{standMap?.stands.map((stand) => <option key={stand.id} value={stand.id} disabled={stand.available === 0}>{stand.label} · {money(stand.priceInMinorUnits, event.currency)} ({stand.available} left)</option>)}</select></label>)}</div>}</>}{theatre && <p className="selected-seat-summary">{selectedSeats.length ? `Selected: ${selectedSeats.join(", ")}` : "Select up to three open seats on the map."}</p>}<div className="detail-total"><span>Total</span><strong>{money(theatre ? selectedSeats.reduce((sum, seat) => sum + seatPrice(seat, event.priceInMinorUnits, tieredSeats), 0) : cricket ? chosenStands.reduce((sum, id) => sum + (CRICKET_STAND_PRICES[id] ?? 0), 0) : event.priceInMinorUnits * Math.min(tickets, Math.max(max, 1)), event.currency)}</strong></div><button className="button button-primary detail-continue" type="button" disabled={started || max === 0 || (theatre && selectedSeats.length === 0) || (theatre && !seatMap) || !cricketReady} onClick={() => onBook(event, theatre ? selectedSeats.length : Math.min(tickets, max), theatre ? selectedSeats : undefined, cricket ? chosenStands : undefined)}>{started ? "Event started" : event.availableSeats === 0 ? "Sold out" : max === 0 ? "Limit reached" : "Continue to payment"}<ArrowRight size={17} /></button>{remaining === 0 && <p className="ticket-limit-note">Your booking account is limited to 3 tickets for this event.</p>}{remaining > 0 && <small>Maximum {remaining} more {remaining === 1 ? "ticket" : "tickets"} for your account.</small>}</aside>
+    <div className="detail-content"><div className="detail-about">{cricket ? <><span className="eyebrow">PICK YOUR STAND</span><h2>Find your view.</h2><p>Each stand has its own ticket price. Choose one stand for each ticket, up to three in total.</p>{seatError && <p className="ticket-limit-note" role="alert">{seatError}</p>}<div className="cricket-stand-grid">{standMap?.stands.map((stand) => <div key={stand.id} className={`cricket-stand ${chosenStands.includes(stand.id) ? "cricket-stand-selected" : ""}`}><span>STAND {stand.id}</span><strong>{money(stand.priceInMinorUnits, event.currency)}</strong><small>{stand.available.toLocaleString()} of {stand.capacity.toLocaleString()} available</small></div>)}</div></> : theatre ? <><span className="eyebrow">PICK YOUR PLACE</span><h2>Choose your seats.</h2><p>{seatMap ? `${seatMap.occupied.length} filled · ${seatMap.seats.length - seatMap.occupied.length} open` : "Loading the seating plan…"}</p>{tieredSeats && <div className="seat-price-guide"><span>Rows I–L <strong>₹199</strong></span><span>Rows E–H <strong>₹299</strong></span><span>Rows A–D <strong>₹399</strong></span></div>}<div className="seat-legend"><span><i className="seat-swatch seat-open" /> Available</span><span><i className="seat-swatch seat-chosen" /> Selected</span><span><i className="seat-swatch seat-taken" /> Filled</span></div><div className="theatre-screen">{/^movie$/i.test(event.category) ? "SCREEN" : "STAGE"}</div>{seatError && <p className="ticket-limit-note" role="alert">{seatError}</p>}{seatMap && <div className="theatre-seat-rows">{Array.from({ length: Math.ceil(seatMap.seats.length / 10) }, (_, index) => { const row = Math.ceil(seatMap.seats.length / 10) - 1 - index; return <div className="theatre-seat-row" key={row}><span className="seat-row-label">{seatMap.seats[row * 10]?.replace(/\d+$/, "")}</span>{seatMap.seats.slice(row * 10, row * 10 + 10).map((seat) => { const occupied = seatMap.occupied.includes(seat); const selected = selectedSeats.includes(seat); return <button key={seat} type="button" className={`theatre-seat ${occupied ? "seat-occupied" : selected ? "seat-selected" : ""}`} disabled={occupied || started || max === 0} aria-label={`Seat ${seat}${occupied ? ", filled" : selected ? ", selected" : ", available"}`} aria-pressed={selected} onClick={() => setSelectedSeats((current) => selected ? current.filter((item) => item !== seat) : current.length < max ? [...current, seat] : current)}>{seat.replace(/^[A-Z]+/, "")}</button>; })}<small className="seat-row-price">{money(seatPrice(seatMap.seats[row * 10] ?? "", event.priceInMinorUnits, tieredSeats), event.currency)}</small></div>; })}</div>}</> : <><span className="eyebrow">YOUR NEXT LIVE MOMENT</span><h2>Be there when it happens.</h2><p>Make plans for {event.name}. Choose how many tickets you need, then {directBookingEnabled() ? "review your reservation." : "complete secure payment to confirm your booking."}</p><div className="detail-facts"><span><Ticket size={18} /> {event.availableSeats} tickets available</span><span><ShieldCheck size={18} /> Secure checkout</span></div></>}</div>
+      <aside className="detail-booking"><span className="eyebrow">BOOK YOUR PLACE</span><h2>{money(tieredSeats ? 19900 : cricket ? 200000 : event.priceInMinorUnits, event.currency)} <small>{tieredSeats || cricket ? "starting / ticket" : "/ ticket"}</small></h2><p>{booked > 0 ? `You already have ${booked} ${booked === 1 ? "ticket" : "tickets"} for this event.` : "Select your tickets below."}</p>{!theatre && <><label htmlFor="detail-ticket-count">How many tickets?</label>{directBookingEnabled() ? <input id="detail-ticket-count" type="number" min={1} max={max} step={1} disabled={max === 0 || started} value={tickets || ""} onChange={(change) => setTickets(Number(change.target.value))} /> : <select id="detail-ticket-count" value={Math.min(tickets, Math.max(max, 1))} disabled={max === 0 || started} onChange={(change) => setTickets(Number(change.target.value))}>{Array.from({ length: Math.max(max, 1) }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1} {index === 0 ? "ticket" : "tickets"}</option>)}</select>}{cricket && <div className="stand-ticket-choices">{Array.from({ length: tickets }, (_, index) => <label key={index}>Ticket {index + 1}<select aria-label={`Stand for ticket ${index + 1}`} value={standIds[index] ?? ""} onChange={(change) => setStandIds((current) => { const next = [...current]; next[index] = change.target.value; return next; })}><option value="">Choose a stand</option>{standMap?.stands.map((stand) => <option key={stand.id} value={stand.id} disabled={stand.available === 0}>{stand.label} · {money(stand.priceInMinorUnits, event.currency)} ({stand.available} left)</option>)}</select></label>)}</div>}</>}{theatre && <p className="selected-seat-summary">{selectedSeats.length ? `Selected: ${selectedSeats.join(", ")}` : "Select up to three open seats on the map."}</p>}<div className="detail-total"><span>Total</span><strong>{money(theatre ? selectedSeats.reduce((sum, seat) => sum + seatPrice(seat, event.priceInMinorUnits, tieredSeats), 0) : cricket ? chosenStands.reduce((sum, id) => sum + (CRICKET_STAND_PRICES[id] ?? 0), 0) : event.priceInMinorUnits * Math.min(tickets, Math.max(max, 1)), event.currency)}</strong></div><button className="button button-primary detail-continue" type="button" disabled={started || max === 0 || (directBookingEnabled() && (!Number.isInteger(tickets) || tickets < 1 || tickets > max)) || (theatre && selectedSeats.length === 0) || (theatre && !seatMap) || !cricketReady} onClick={() => onBook(event, theatre ? selectedSeats.length : Math.min(tickets, max), theatre ? selectedSeats : undefined, cricket ? chosenStands : undefined)}>{started ? "Event started" : event.availableSeats === 0 ? "Sold out" : max === 0 ? "Limit reached" : directBookingEnabled() ? "Review booking" : "Continue to payment"}<ArrowRight size={17} /></button>{!directBookingEnabled() && remaining === 0 && <p className="ticket-limit-note">Your booking account is limited to 3 tickets for this event.</p>}{!directBookingEnabled() && remaining > 0 && <small>Maximum {remaining} more {remaining === 1 ? "ticket" : "tickets"} for your account.</small>}</aside>
     </div>
   </div>;
 }
@@ -521,16 +527,16 @@ function CheckoutScreen({
   return (
     <section className="checkout-page" aria-labelledby="checkout-title">
       <button className="quiet-button checkout-back" type="button" onClick={onBack}><ArrowLeft size={15} /> Back to events</button>
-      <div className="checkout-heading"><p className="eyebrow">ONE LAST STEP</p><h1 id="checkout-title">Your moment awaits.</h1><p>Choose a payment method to reserve your tickets.</p></div>
+      <div className="checkout-heading"><p className="eyebrow">ONE LAST STEP</p><h1 id="checkout-title">Your moment awaits.</h1><p>{directBookingEnabled() ? "Review your tickets before confirming." : "Choose a payment method to reserve your tickets."}</p></div>
       <div className="checkout-layout">
         <form className="payment-panel" onSubmit={(submit) => { submit.preventDefault(); onPay(); }}>
-          <div className="payment-methods">
+          {directBookingEnabled() ? <p className="payment-methods-title">Confirm your reservation</p> : <><div className="payment-methods">
             <p className="payment-methods-title">Secure payment with Razorpay</p>
             <p className="payment-method-copy"><strong>Choose how to pay in the Razorpay checkout</strong><small>UPI, cards, net banking, and other enabled methods.</small></p>
           </div>
-          <p className="demo-payment-note"><ShieldCheck size={15} /> Your tickets are confirmed only after Razorpay verifies your payment.</p>
+          <p className="demo-payment-note"><ShieldCheck size={15} /> Your tickets are confirmed only after Razorpay verifies your payment.</p></>}
           <button className="button button-primary payment-submit" type="submit" disabled={busy}>
-            {busy ? "Opening secure checkout…" : "Pay " + money(total, event.currency) + " and book"}
+            {directBookingEnabled() ? (busy ? "Confirming…" : "Confirm booking") : (busy ? "Opening secure checkout…" : "Pay " + money(total, event.currency) + " and book")}
             {!busy && <ArrowRight size={17} />}
           </button>
         </form>
@@ -998,6 +1004,18 @@ export function App({ clerk }: { clerk?: ClerkAuth } = {}) {
     setBusyEvent(event.id);
     setError("");
     try {
+      if (directBookingEnabled()) {
+        const { booking } = await apiRequest<{ booking: Booking }>(`/api/events/${encodeURIComponent(event.id)}/book`, session.token, {
+          method: "POST", body: JSON.stringify({ tickets }),
+        });
+        setBookings((current) => [booking, ...current.filter((item) => item.id !== booking.id)]);
+        setBookingConfirmations((current) => [...current, "Booking confirmed. You're in the Spotlight!"]);
+        setCheckoutSelection(null);
+        setPage("bookings");
+        setBusyEvent(null);
+        await Promise.all([loadEvents(), loadBookings()]);
+        return;
+      }
       const { order } = await apiRequest<{ order: { id: string; razorpayOrderId: string; keyId: string; amount: number; currency: string; eventName: string; tickets: number } }>("/api/payments/orders", session.token, {
         method: "POST",
         body: JSON.stringify({ eventId: event.id, tickets, seatIds, standIds }),
@@ -1205,7 +1223,7 @@ export function App({ clerk }: { clerk?: ClerkAuth } = {}) {
             {wishlistSection}
             <details className="account-booking-help">
               <summary>Booking help</summary>
-              <p>Cancel eligible tickets from My tickets up to 24 hours before the event. Razorpay returns refunds to the original payment method.</p>
+              <p>{directBookingEnabled() ? "Cancel local bookings from My tickets before the event starts." : "Cancel eligible tickets from My tickets more than 24 hours before the event. Razorpay returns refunds to the original payment method."}</p>
               <button className="quiet-button" type="button" onClick={() => void navigate("bookings")}>Go to My tickets</button>
             </details>
           </section>
@@ -1270,7 +1288,7 @@ export function App({ clerk }: { clerk?: ClerkAuth } = {}) {
               <form onSubmit={handleSearch}>
                 <label className="search-main-field"><Search size={18} /><span className="sr-only">Search events</span><input aria-label="Search events" value={filters.name} onChange={(event) => setFilters((current) => ({ ...current, name: event.target.value }))} placeholder="An artist, a feeling, an event…" /></label>
                 <span className="search-divider" />
-                <label className="search-select-field"><span className="search-mini-icon"><Sparkles size={16} /></span><span className="sr-only">Category</span><select aria-label="Category" value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}><option value="">All categories</option><option value="music">Music</option><option value="theatre">Theatre</option><option value="food">Food & drink</option><option value="comedy">Comedy</option><option value="arts">Arts & culture</option></select><ChevronDown size={14} className="select-chevron" /></label>
+                <label className="search-select-field"><span className="search-mini-icon"><Sparkles size={16} /></span><span className="sr-only">Category</span><select aria-label="Category" value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}><option value="">All categories</option><option value="concert">Concert</option><option value="music">Music</option><option value="sports">Sports</option><option value="conference">Conference</option><option value="movie">Movie</option><option value="theatre">Theatre</option><option value="food">Food & drink</option><option value="comedy">Comedy</option><option value="arts">Arts & culture</option></select><ChevronDown size={14} className="select-chevron" /></label>
                 <label className="search-select-field search-venue-field"><MapPin size={16} /><span className="sr-only">Venue</span><input aria-label="Venue" value={filters.venue} onChange={(event) => setFilters((current) => ({ ...current, venue: event.target.value }))} placeholder="Neighborhood or venue" /></label>
                 <button className="button button-primary search-button" type="submit" disabled={loading}>Find events <ArrowRight size={16} /></button>
                 <div className="advanced-filters">
@@ -1297,15 +1315,16 @@ export function App({ clerk }: { clerk?: ClerkAuth } = {}) {
 
         {page === "bookings" && (
           <section className="booking-page">
-            <div className="booking-intro"><p className="eyebrow"><Ticket size={14} /> YOUR TICKETS, ALL HERE</p><h1>Plans worth<br /><em>keeping.</em></h1><p>Every ticket you have booked, in one place. Cancel tickets more than 24 hours before an event.</p></div>
+            <div className="booking-intro"><p className="eyebrow"><Ticket size={14} /> YOUR TICKETS, ALL HERE</p><h1>Plans worth<br /><em>keeping.</em></h1><p>Every ticket you have booked, in one place. {directBookingEnabled() ? "Local bookings can be cancelled before the event starts." : "Cancel tickets more than 24 hours before an event."}</p></div>
             <div className="section-heading booking-heading"><div><p className="eyebrow">BOOKING HISTORY</p><h2>Your experiences, all in one place.</h2></div><span className="count-label">{bookings.length} {bookings.length === 1 ? "booking" : "bookings"}</span></div>
             {loading && bookings.length === 0 ? <div className="loading-state"><span className="loading-orbit" /><p>Finding your tickets…</p></div> : bookings.length === 0 ? <div className="empty-state booking-empty"><div className="empty-symbol"><Ticket size={23} /></div><h3>Your next story starts outside.</h3><p>You have not booked an event yet. The next good night is one click away.</p><button className="button button-dark" type="button" onClick={() => void navigate("explore")}>Explore events <ArrowRight size={16} /></button></div> : (
               <div className="booking-list">{bookings.map((booking) => {
                 const date = dateParts(booking.event.startsAt);
                 const timeUntilEvent = new Date(booking.event.startsAt).getTime() - Date.now();
-                const canCancel = booking.status === "CONFIRMED" && timeUntilEvent > CANCELLATION_CUTOFF_MS;
-                const isCricketBooking = /cricket/i.test(booking.event.name) && /sport|cricket/i.test(booking.event.category);
-                const isTheatreBooking = /^(theatre|theater|movie)$/i.test(booking.event.category.trim());
+                const directBooking = directBookingEnabled() && !booking.paymentOrderId;
+                const canCancel = booking.status === "CONFIRMED" && timeUntilEvent > (directBooking ? 0 : CANCELLATION_CUTOFF_MS);
+                const isCricketBooking = !directBooking && /cricket/i.test(booking.event.name) && /sport|cricket/i.test(booking.event.category);
+                const isTheatreBooking = !directBooking && /^(theatre|theater|movie)$/i.test(booking.event.category.trim());
                 const standsForBooking = bookingStands(booking);
                 const seatsForBooking = bookingSeats(booking);
                 return <article className={`booking-card booking-${booking.status.toLowerCase()}`} key={booking.id} aria-label={`Booking: ${booking.event.name}`}>
@@ -1354,12 +1373,12 @@ export function App({ clerk }: { clerk?: ClerkAuth } = {}) {
                                 {Array.from({ length: booking.tickets }, (_, index) => index + 1).map((count) => <option key={count} value={count}>{count} {count === 1 ? "ticket" : "tickets"}</option>)}
                               </select>
                             </label>}
-                            <label htmlFor={`refund-method-${booking.id}`}>Refund method
+                            {!directBooking && <><label htmlFor={`refund-method-${booking.id}`}>Refund method
                               <select id={`refund-method-${booking.id}`} required value={cancellationSelection.refundMethod} disabled={cancelingBookingId === booking.id} onChange={(change) => setCancellationSelection((current) => current ? { ...current, refundMethod: change.target.value } : current)}><option value="">Choose refund method</option><option value="original_payment_method">Original payment method (Razorpay)</option></select>
                             </label>
-                            <small className="refund-note">Razorpay sends refunds back to the payment source used for this booking.</small>
+                            <small className="refund-note">Razorpay sends refunds back to the payment source used for this booking.</small></>}
                             <div className="cancel-quantity-actions">
-                              <button className="quiet-button" type="submit" disabled={cancelingBookingId === booking.id || !cancellationSelection.refundMethod || (isCricketBooking && (cancellationSelection.standTicketIndexes.length === 0 || standsForBooking.length !== booking.tickets)) || (isTheatreBooking && seatsForBooking.length === booking.tickets && cancellationSelection.seatIds.length === 0)}>Confirm cancellation</button>
+                              <button className="quiet-button" type="submit" disabled={cancelingBookingId === booking.id || (!directBooking && !cancellationSelection.refundMethod) || (isCricketBooking && (cancellationSelection.standTicketIndexes.length === 0 || standsForBooking.length !== booking.tickets)) || (isTheatreBooking && seatsForBooking.length === booking.tickets && cancellationSelection.seatIds.length === 0)}>Confirm cancellation</button>
                               <button className="text-button" type="button" disabled={cancelingBookingId === booking.id} onClick={() => setCancellationSelection(null)}>Keep booking</button>
                             </div>
                           </form>

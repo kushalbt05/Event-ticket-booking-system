@@ -14,7 +14,7 @@ beforeEach(async () => {
 });
 
 describe("seedInitialData", () => {
-  it("creates a hashed admin account and clearly labeled synthetic upcoming events", async () => {
+  it("creates a hashed admin account and flags synthetic upcoming events", async () => {
     await seedInitialData();
 
     const admin = await prisma.user.findUniqueOrThrow({ where: { email: "seed-admin@example.test" } });
@@ -24,7 +24,7 @@ describe("seedInitialData", () => {
 
     const demoEvents = await prisma.event.findMany({ where: { isDemo: true } });
     expect(demoEvents.length).toBeGreaterThanOrEqual(3);
-    expect(demoEvents.every((event) => event.name.startsWith("Demo:") && event.startsAt > new Date())).toBe(true);
+    expect(demoEvents.every((event) => event.eventCode.startsWith("DEMO-") && event.startsAt > new Date())).toBe(true);
     expect(demoEvents.every((event) => event.availableSeats === event.totalSeats)).toBe(true);
   });
 

@@ -33,6 +33,7 @@ export interface Booking {
   totalPriceInMinorUnits: number;
   currency: string;
   status: BookingStatus;
+  paymentOrderId?: string | null;
   bookedAt: string;
   standIds?: string | null;
   standId?: string | null;
