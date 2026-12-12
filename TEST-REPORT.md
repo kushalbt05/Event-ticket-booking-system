@@ -24,10 +24,10 @@ The [Verify Spotlight workflow](https://github.com/kushalbt05/Event-ticket-booki
 
 | Stage | Evidence |
 | --- | --- |
-| Red | `cfae96f` added the assessment mode expectation, including cancellation inside the final 24 hours before a future event. The focused booking suite ran before the implementation and reported 13 failures, 3 passes. |
-| Green | `116548a` implemented the local booking and cancellation path. The focused booking suite reported 16 passes. |
+| Red | `8f66b55` added the assessment mode expectation, including cancellation inside the final 24 hours before a future event. The focused booking suite ran before the implementation and reported 13 failures, 3 passes. |
+| Green | `6b85d71` implemented the local booking and cancellation path. The focused booking suite reported 16 passes. |
 | Refactor and submission | Booking policy was moved out of the routes, and the web tests were updated to exercise the current screens. The full suite and both builds passed after these changes. |
 
 The first published commit is a snapshot of the app. The red, green, and refactor evidence covers the follow-up booking work.
 
-The fresh setup follow-up also started with a regression test in `d203756`. It reproduced the `409` response using the example environment. Commit `f29bcff` switches the example to direct mode, and `3f002ee` reuses the booking request helper after the tests pass. A separate test checks that production continues to require payment.
+The fresh setup follow-up also started with a regression test in `811c74c`. It reproduced the `409` response using the example environment. Commit `f7ee13e` switches the example to direct mode, and `8e7e85a` reuses the booking request helper after the tests pass. A separate test checks that production continues to require payment.
