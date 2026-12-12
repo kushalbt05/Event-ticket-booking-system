@@ -69,8 +69,6 @@ See the [architecture guide](docs/ARCHITECTURE.md) for the system diagram, booki
 
 ## Screenshots
 
-See [sign-in](docs/screenshots/sign-in.png) for the local login screen.
-
 ### Explore
 
 ![Spotlight Explore with the Ramayana carousel, search filters, and event cards](docs/screenshots/explore-ramayana.png)
@@ -78,26 +76,6 @@ See [sign-in](docs/screenshots/sign-in.png) for the local login screen.
 ### Cricket stand selection
 
 ![Cricket Match details with prices and availability for four stands](docs/screenshots/cricket-stand-selection.png)
-
-### Stand-up comedy booking
-
-![Stand Up Comedy details with the schedule, ticket quantity, and booking total](docs/screenshots/stand-up-comedy-booking.png)
-
-### My account
-
-![My account with profile shortcuts, saved events, and booking help](docs/screenshots/my-account.png)
-
-### My tickets
-
-![My tickets showing booking history and cancellation controls](docs/screenshots/my-tickets.png)
-
-### Event status
-
-![Event status showing completed events and their end times](docs/screenshots/event-status.png)
-
-### Wishlist
-
-![Wishlist showing a saved Stand Up Comedy event](docs/screenshots/wishlist.png)
 
 ### Admin access only · Manage events
 
