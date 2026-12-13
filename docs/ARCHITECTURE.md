@@ -77,9 +77,11 @@ Local assessment mode (`VITE_BOOKING_MODE=direct`) enables the quantity-based `P
 
 ## Deployment
 
-1. Configure the host with production environment variables and secrets. The Clerk publishable key is supplied when building the web app. Keep `CLERK_SECRET_KEY`, `JWT_SECRET`, and Razorpay secrets on the API.
-2. Install the locked dependencies, generate the Prisma client, and build the workspaces. Apply versioned migrations with `npm --workspace apps/api exec -- prisma migrate deploy` against the intended database. Seed credentials and sample records are for local development.
-3. Serve `apps/web/dist` from an HTTPS origin, with an SPA fallback for paths such as `/sign-up`. Route `/api` and `/health` to the API from that same origin. Set `WEB_ORIGIN` to the public web origin.
-4. The current server binds to `127.0.0.1`. Use a reverse proxy on the same host, or configure a host-appropriate listen address before deploying to a platform that requires external binding. Give the SQLite database a persistent volume with backups. Configure Razorpay webhooks for the public API URL.
+The [Render Blueprint](../render.yaml) runs one Node.js service with a persistent SQLite disk. The build installs locked dependencies, generates the Prisma client and compiles both workspaces. At startup the API applies the versioned migrations to `/var/data/spotlight.db`, then listens on Render's port. Express serves the built React app, supports deep links such as `/sign-up`, and handles `/api` and `/health` on the same HTTPS origin.
 
-Use the SQLite design with one durable database. A multi-instance deployment would need a shared database strategy and a review of concurrency and operations.
+1. In Render, create a Blueprint from the GitHub repository and review the paid service and disk before applying it. Render generates the JWT secret. `WEB_ORIGIN` defaults to the Render URL unless you set a custom origin.
+2. Use the service shell to run `npm run db:seed` with private `ADMIN_EMAIL` and `ADMIN_PASSWORD` values if you want the sample listings and a local admin. This is a one-time setup. Local email/password sign-in works without Clerk keys.
+3. To use Clerk, supply matching `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` environment variables and rebuild. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to use paid checkout. For payment webhooks, set `RAZORPAY_WEBHOOK_SECRET` and register the public `/api/payments/webhook` URL for `payment.captured`.
+4. After deployment, open the assigned URL and verify `/health` returns `{"status":"ok"}`. Back up the persistent disk before production changes. Keep the service at one instance while it uses a local SQLite file.
+
+See the [Blueprint reference](https://render.com/docs/blueprint-spec) and [persistent disk documentation](https://render.com/docs/disks).

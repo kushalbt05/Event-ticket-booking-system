@@ -111,7 +111,9 @@ The assessment review showed where AI-assisted iterations had moved the product 
 | `npm run db:migrate` | Create or apply migrations during local schema development. |
 | `npm run db:seed` | Populate the local database with the admin and sample events. |
 
-The GitHub repository contains the source code. Running Spotlight online requires a Node API host, a persistent SQLite volume, and an HTTPS web host that routes `/api` and `/health` to the backend. See the [deployment notes](docs/ARCHITECTURE.md#deployment) for the current runtime constraints.
+## Deployment configuration
+
+[render.yaml](render.yaml) configures a single Render web service for the React frontend and Express API. The blueprint uses Node.js 24, a persistent SQLite disk, startup migrations, and a `/health` check. See the [deployment instructions](docs/ARCHITECTURE.md#deployment) for setup and payment configuration.
 
 ## Photo credits
 

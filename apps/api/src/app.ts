@@ -1,4 +1,6 @@
 import express from "express";
+import { extname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { clerkMiddleware } from "@clerk/express";
 import { requireAuth } from "./modules/auth/auth.middleware.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
@@ -8,7 +10,7 @@ import { paymentRouter, razorpayWebhook } from "./modules/payments/payment.route
 import { HttpError } from "./shared/http-error.js";
 
 export const app = express();
-const allowedWebOrigin = process.env.WEB_ORIGIN ?? "http://127.0.0.1:5173";
+const allowedWebOrigin = process.env.WEB_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? "http://127.0.0.1:5173";
 
 app.use((request, response, next) => {
   const origin = request.header("origin");
@@ -44,6 +46,19 @@ app.use("/api", requireAuth);
 app.use("/api/events", eventRouter);
 app.use("/api/payments", paymentRouter);
 app.use("/api", bookingRouter);
+
+if (process.env.SERVE_WEB === "true") {
+  const webDirectory = fileURLToPath(new URL("../../../web/dist/", import.meta.url));
+  app.use(express.static(webDirectory));
+  app.get("/{*path}", (request, response, next) => {
+    if (request.path === "/api" || request.path.startsWith("/api/") || extname(request.path) || !request.accepts("html")) {
+      return next();
+    }
+    response.sendFile("index.html", { root: webDirectory }, (error) => {
+      if (error) next(error);
+    });
+  });
+}
 
 app.use((_request, response) => {
   response.status(404).json({ error: "Route not found." });

@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: spotlight-ticket-booking
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --include=dev && npm --workspace apps/api exec -- prisma generate && npm run build
+    startCommand: npm --workspace apps/api start
+    healthCheckPath: /health
+    disk:
+      name: spotlight-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: '>=24.0.0 <25.0.0'
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: SERVE_WEB
+        value: 'true'
+      - key: DATABASE_URL
+        value: file:/var/data/spotlight.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: VITE_BOOKING_MODE
+        value: razorpay

@@ -32,3 +32,22 @@ jobs:
         run: npm test
       - name: Build API and frontend
         run: npm run build
+      - name: Smoke-test the production start command
+        env:
+          NODE_ENV: production
+          HOST: 127.0.0.1
+          PORT: 3300
+          SERVE_WEB: 'true'
+          VITE_BOOKING_MODE: razorpay
+        run: |
+          export DATABASE_URL="file:$RUNNER_TEMP/spotlight-smoke.db"
+          log="$RUNNER_TEMP/spotlight-start.log"
+          npm --workspace apps/api start > "$log" 2>&1 &
+          server=$!
+          trap 'cat "$log"; kill "$server" 2>/dev/null || true' EXIT
+          origin=http://127.0.0.1:3300
+          curl --fail --silent --show-error --retry 15 --retry-delay 1 --retry-connrefused "$origin/health"
+          curl --fail --silent --show-error "$origin/sign-up" | grep -F '<div id="root"></div>'
+          test "$(curl --silent --output /dev/null --write-out "%{http_code}" "$origin/assets/missing.js")" = 404
+          test "$(curl --silent --output /dev/null --write-out "%{http_code}" "$origin/api/events")" = 401
+          test -s "$RUNNER_TEMP/spotlight-smoke.db"
