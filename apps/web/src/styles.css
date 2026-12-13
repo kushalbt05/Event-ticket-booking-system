@@ -310,12 +310,15 @@ a { color: inherit; text-decoration: none; }
 .booking-list { display: flex; flex-direction: column; gap: 12px; }
 .booking-card { display: grid; grid-template-columns: 65px minmax(0, 1fr); overflow: hidden; border: 1px solid #d7d5ca; border-radius: 6px; background: var(--paper-bright); }
 .booking-ticket-date { position: relative; padding-top: 18px; border-right: 1px dashed #879189; color: white; background: var(--night); display: flex; align-items: center; flex-direction: column; gap: 3px; }
+.booking-cancelled { border-color: #d9aaa2; }
+.booking-cancelled .booking-ticket-date { border-right-color: #efc3ba; background: #a73535; }
+.booking-cancelled .booking-card-main { background: #fff8f6; }
 .booking-card-main { padding: 17px 19px 15px; }
 .booking-title-row { display: flex; justify-content: space-between; gap: 12px; }
 .booking-title-row h3 { margin: 7px 0 0; color: var(--night); font-family: Georgia, "Times New Roman", serif; font-size: 19px; font-weight: 600; }
 .status-pill { height: fit-content; padding: 5px 8px; border-radius: 99px; font-size: 9px; font-weight: 800; }
 .status-confirmed { color: #356c45; background: #e9f0df; }
-.status-cancelled { color: #7b6b61; background: #eeece8; }
+.status-cancelled { color: #922b2b; background: #fbe0dc; }
 .booking-details { margin-top: 14px; padding-top: 10px; border-top: 1px solid #e9e6de; display: flex; flex-wrap: wrap; gap: 18px; color: #69746e; font-size: 10px; }
 .booking-details span:nth-child(-n+2) { color: var(--night); font-weight: 750; }
 .cancel-booking { margin-top: 12px; color: #865444; border-color: #e0cec2; }
@@ -330,6 +333,7 @@ a { color: inherit; text-decoration: none; }
 .cancel-quantity-actions { display: flex; align-items: center; gap: 14px; }
 .cancel-quantity-actions .quiet-button { color: #865444; border-color: #e0cec2; }
 .cancel-closed { margin: 10px 0 0; display: flex; align-items: center; gap: 5px; color: #68796c; font-size: 10px; }
+.booking-cancelled .cancel-closed { color: #922b2b; }
 .booking-empty { margin-top: 18px; }
 
 .admin-layout { max-width: 1000px; margin: 7px auto 0; }
@@ -545,6 +549,7 @@ a { color: inherit; text-decoration: none; }
 .app-shell-dark :is(.search-panel, .event-card, .booking-card, .detail-booking, .cricket-stand, .payment-panel, .checkout-summary, .empty-state) {
   background-color: var(--paper-bright);
 }
+.app-shell-dark .booking-cancelled .booking-card-main { background: #fff8f6; }
 .app-shell-dark .ticket-notch { background: var(--page-background); }
 .app-shell-dark :is(.detail-back, .checkout-back) { color: var(--night); background: var(--paper-bright); }
 .app-shell-dark :is(.detail-back, .checkout-back):hover { background: #efecdf; }
