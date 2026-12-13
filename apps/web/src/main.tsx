@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { ClerkProvider, useAuth, useClerk, useUser } from "@clerk/react";
+import { AuthenticateWithRedirectCallback, ClerkProvider, useAuth, useClerk, useUser } from "@clerk/react";
 import { App } from "./App";
 import "./styles.css";
 
@@ -11,6 +11,9 @@ function ClerkApp() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { signOut, openUserProfile } = useClerk();
   const { user } = useUser();
+  if (window.location.pathname === "/sso-callback") {
+    return <AuthenticateWithRedirectCallback signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/" />;
+  }
   return <App clerk={{
     isLoaded,
     isSignedIn: !!isSignedIn,
