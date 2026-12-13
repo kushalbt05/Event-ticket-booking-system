@@ -8,8 +8,10 @@ import { eventRouter } from "./modules/events/event.routes.js";
 import { bookingRouter } from "./modules/bookings/booking.routes.js";
 import { paymentRouter, razorpayWebhook } from "./modules/payments/payment.routes.js";
 import { HttpError } from "./shared/http-error.js";
+import { runWithRequestPrisma } from "./lib/prisma.js";
 
 export const app = express();
+app.use((_request, _response, next) => runWithRequestPrisma(next));
 const allowedWebOrigin = process.env.WEB_ORIGIN ?? process.env.RENDER_EXTERNAL_URL ?? "http://127.0.0.1:5173";
 
 app.use((request, response, next) => {

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "spotlight-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "TURSO_DATABASE_URL": "libsql://spotlight-kushal-18.aws-ap-south-1.turso.io",
+    "WEB_ORIGIN": "https://spotlight-bt-0438.vercel.app",
+    "NODE_ENV": "production"
+  }
+}

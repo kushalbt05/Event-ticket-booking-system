@@ -4,6 +4,8 @@
 
 **Be where it happens.** Spotlight is a full-stack ticket booking app for concerts, cricket, cinema, theatre, comedy, and conferences.
 
+**Live app:** [spotlight-bt-0438.vercel.app](https://spotlight-bt-0438.vercel.app/) · **API health:** [spotlight-api.event-ticket-booking-api.workers.dev/health](https://spotlight-api.event-ticket-booking-api.workers.dev/health)
+
 ## What you can do
 
 | Attendees | Event administrators |
@@ -113,7 +115,9 @@ The assessment review showed where AI-assisted iterations had moved the product 
 
 ## Deployment configuration
 
-[render.yaml](render.yaml) configures a single Render web service for the React frontend and Express API. The blueprint uses Node.js 24, a persistent SQLite disk, startup migrations, and a `/health` check. See the [deployment instructions](docs/ARCHITECTURE.md#deployment) for setup and payment configuration.
+The live React app runs on Vercel. Its `/api/*` routes forward to the Express API on Cloudflare Workers. The Worker uses a request-scoped Prisma client and a persistent Turso SQLite database; database records survive Worker deployments and restarts. Clerk handles production sign-in. Payment operations require Razorpay Test Mode credentials on the API and use no real payments.
+
+The Worker reads `TURSO_AUTH_TOKEN`, `CLERK_SECRET_KEY`, and `VITE_CLERK_PUBLISHABLE_KEY` from Cloudflare secrets, and `TURSO_DATABASE_URL` and `WEB_ORIGIN` from its Worker configuration. The Vercel production build needs the matching `VITE_CLERK_PUBLISHABLE_KEY`. Do not commit credentials. To deploy API changes after configuring Cloudflare access, run `npm run deploy:worker` from `apps/api`. [render.yaml](render.yaml) remains an alternative single-service deployment blueprint.
 
 ## Photo credits
 
