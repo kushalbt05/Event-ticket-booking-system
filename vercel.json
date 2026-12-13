@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://spotlight-api.event-ticket-booking-api.workers.dev/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
